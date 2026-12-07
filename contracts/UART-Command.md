@@ -71,6 +71,7 @@ Empty lines are ignored.
 
 | Event | When |
 |---|---|
+| `EVENT HEARTBEAT <uptime_ms>` | Every 500 ms, from boot on. `<uptime_ms>` is milliseconds since boot; it wraps after about 49 days. |
 | `EVENT WIFI NO_SAVED` | At boot, no network is saved. |
 | `EVENT WIFI CONNECTING` | At boot, auto-connect to the saved network started. Sent once. |
 | `EVENT WIFI CONNECTED <ip> <mac>` | A connection that no request is waiting for came up: boot auto-connect, reconnect after a drop, or late success after `FAIL_CONNECT`. |
@@ -79,6 +80,7 @@ Empty lines are ignored.
 
 ## Notes for host software
 
+- Use `EVENT HEARTBEAT` as a watchdog. If no heartbeat arrives for 1.5 s (3 missed beats), treat the board as disconnected or hung. If `<uptime_ms>` is smaller than in the previous heartbeat (and not near the 49-day wrap), the board rebooted: any request in flight is lost.
 - Replies carry no request ID. Send one request and wait for its result line before sending the next.
 - While a request is running, `ACTION_RESP ... CONNECTING` arrives every 100 ms. If none arrives for about 300 ms and no result has come, treat the board as hung or reset.
 - Match on the first three tokens (`ACTION_RESP WIFI CONNECTED`) and read the remaining tokens as fields. New fields may be appended at the end of a line later.

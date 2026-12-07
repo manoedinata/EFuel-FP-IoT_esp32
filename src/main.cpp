@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <Heartbeat.h>
 #include <SerialCommand.h>
 #include <StatusLed.h>
 #include <WifiManager.h>
@@ -8,6 +9,7 @@
 StatusLed led;
 WifiManager wifi;
 SerialCommand commands(Serial);
+Heartbeat heartbeat(Serial, 500);
 
 void setup() {
   Serial.begin(115200);
@@ -20,4 +22,5 @@ void loop() {
   commands.update();
   wifi.update();
   led.update(wifi.isConnected());
+  heartbeat.update();
 }
