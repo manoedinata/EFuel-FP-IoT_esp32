@@ -4,7 +4,7 @@
 #include <StatusLed.h>
 #include <WifiManager.h>
 
-#include "Commands.h"
+#include "commands.h"
 
 StatusLed led;
 WifiManager wifi;

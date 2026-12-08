@@ -1,8 +1,6 @@
-#include "Commands.h"
+#include "commands/wifi.h"
 
-// UART request/response contract: contracts/UART-Command.md. Update it with every change here.
-
-// Handlers are plain function pointers, so they reach their modules through these.
+// Handlers are plain function pointers, so they reach the module through this.
 static WifiManager* wifi_ = nullptr;
 
 static void cmdWifiConnect(const String& args) {
@@ -16,15 +14,9 @@ static void cmdWifiConnect(const String& args) {
   wifi_->connect(ssid, pass);
 }
 
-static void cmdStatus(const String& args) {
-  if (args == "WIFI")
-    wifi_->printStatus();
-  else
-    Serial.println("ACTION_RESP STATUS ERROR USAGE");
-}
+void printWifiStatus() { wifi_->printStatus(); }
 
-void registerCommands(SerialCommand& commands, WifiManager& wifi) {
+void registerWifiCommands(SerialCommand& commands, WifiManager& wifi) {
   wifi_ = &wifi;
   commands.on("WIFI_CONNECT", cmdWifiConnect);
-  commands.on("STATUS", cmdStatus);
 }
