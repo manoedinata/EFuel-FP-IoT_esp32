@@ -30,6 +30,7 @@ void WifiManager::begin(const char* hostname) {
     Serial.println("EVENT WIFI NO_SAVED");
     return;
   }
+  hasSaved_ = true;
   startAttempt();
   report("CONNECTING");
   WiFi.begin(ssid.c_str(), pass.c_str());
@@ -46,7 +47,6 @@ void WifiManager::connect(const String& ssid, const String& pass) {
   startAttempt();
   fromCommand_ = true;
   report("CONNECTING");
-  lastProgress_ = millis();
   newSsid_ = ssid;
   newPass_ = pass;
   WiFi.begin(ssid.c_str(), pass.c_str());
@@ -83,10 +83,6 @@ void WifiManager::update() {
       fromCommand_ = false;
       return;
     } else {
-      if (fromCommand_ && millis() - lastProgress_ >= progressMs_) {
-        lastProgress_ = millis();
-        report("CONNECTING");
-      }
       return;
     }
   }
@@ -103,7 +99,8 @@ void WifiManager::update() {
       else
         saved = saved && prefs.putString("pass", newPass_) > 0;
       prefs.end();
-      if (!saved) report("SAVE_FAIL");
+      if (saved) hasSaved_ = true;
+      else report("SAVE_FAIL");
       newSsid_ = newPass_ = "";
     }
     fromCommand_ = false;
@@ -115,4 +112,16 @@ void WifiManager::update() {
 void WifiManager::report(const char* status, const String& detail) const {
   Serial.printf("%s WIFI %s%s%s\n", fromCommand_ ? "ACTION_RESP" : "EVENT", status,
                 detail.isEmpty() ? "" : " ", detail.c_str());
+}
+
+void WifiManager::printStatus() const {
+  if (gotIp_)
+    Serial.printf("ACTION_RESP WIFI CONNECTED %s %s\n", WiFi.localIP().toString().c_str(),
+                  WiFi.macAddress().c_str());
+  else if (pending_)
+    Serial.println("ACTION_RESP WIFI CONNECTING");
+  else if (!hasSaved_ && newSsid_.isEmpty())  // nothing saved and nothing tried
+    Serial.println("ACTION_RESP WIFI NO_SAVED");
+  else
+    Serial.printf("ACTION_RESP WIFI DISCONNECTED %s\n", reasonName());
 }

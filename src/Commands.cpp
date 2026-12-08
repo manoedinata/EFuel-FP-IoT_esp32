@@ -16,7 +16,15 @@ static void cmdWifiConnect(const String& args) {
   wifi_->connect(ssid, pass);
 }
 
+static void cmdStatus(const String& args) {
+  if (args == "WIFI")
+    wifi_->printStatus();
+  else
+    Serial.println("ACTION_RESP STATUS ERROR USAGE");
+}
+
 void registerCommands(SerialCommand& commands, WifiManager& wifi) {
   wifi_ = &wifi;
   commands.on("WIFI_CONNECT", cmdWifiConnect);
+  commands.on("STATUS", cmdStatus);
 }

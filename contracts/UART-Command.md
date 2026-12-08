@@ -47,7 +47,7 @@ Replies:
 
 | Reply | Meaning |
 |---|---|
-| `ACTION_RESP WIFI CONNECTING` | The attempt is running. Repeated every 100 ms until a result line arrives. |
+| `ACTION_RESP WIFI CONNECTING` | The attempt started. Sent once; the result line follows within 15 s. |
 | `ACTION_RESP WIFI CONNECTED <ip> <mac>` | Connected and got an IP. Example: `ACTION_RESP WIFI CONNECTED 192.168.1.50 AA:BB:CC:DD:EE:FF` |
 | `ACTION_RESP WIFI FAIL_CONNECT <reason>` | No IP within 15 s. |
 | `ACTION_RESP WIFI SAVE_FAIL` | Connected, but the network could not be saved to flash. Follows `CONNECTED`. |
@@ -58,6 +58,20 @@ Behaviour:
 - The network is saved to flash only after `CONNECTED`. It replaces the previously saved network, and the board connects to it on every boot. A failed attempt leaves the saved network unchanged.
 - After `FAIL_CONNECT` the WiFi driver keeps retrying in the background. If it connects later, the firmware sends `EVENT WIFI CONNECTED <ip> <mac>` and saves the network.
 - A new `WIFI_CONNECT` cancels any attempt that is still running.
+
+### `STATUS WIFI`
+
+Reports the current WiFi state in one line. Use it to resync after opening the port, after a reboot, or after a timeout.
+
+| Reply | Meaning |
+|---|---|
+| `ACTION_RESP WIFI CONNECTED <ip> <mac>` | Connected and has an IP. |
+| `ACTION_RESP WIFI CONNECTING` | A connect attempt is running (from boot or `WIFI_CONNECT`), not yet past its 15 s limit. |
+| `ACTION_RESP WIFI DISCONNECTED <reason>` | Not connected. The driver keeps retrying in the background. `<reason>` is the last disconnect reason, or `TIMEOUT`. |
+| `ACTION_RESP WIFI NO_SAVED` | No network is saved and none was requested. |
+| `ACTION_RESP STATUS ERROR USAGE` | The argument is missing or not `WIFI`. |
+
+Do not send `STATUS WIFI` while waiting for a `WIFI_CONNECT` result: its `CONNECTING` reply looks the same as the request's.
 
 ### Unknown request
 
@@ -82,6 +96,6 @@ Empty lines are ignored.
 
 - Use `EVENT HEARTBEAT` as a watchdog. If no heartbeat arrives for 1.5 s (3 missed beats), treat the board as disconnected or hung. If `<uptime_ms>` is smaller than in the previous heartbeat (and not near the 49-day wrap), the board rebooted: any request in flight is lost.
 - Replies carry no request ID. Send one request and wait for its result line before sending the next.
-- While a request is running, `ACTION_RESP ... CONNECTING` arrives every 100 ms. If none arrives for about 300 ms and no result has come, treat the board as hung or reset.
+- After `ACTION_RESP WIFI CONNECTING`, wait about 16 s for the result line. If none comes, send `STATUS WIFI`. Liveness comes from `EVENT HEARTBEAT`, not from repeated replies.
 - Match on the first three tokens (`ACTION_RESP WIFI CONNECTED`) and read the remaining tokens as fields. New fields may be appended at the end of a line later.
 - Lines that start with neither `ACTION_RESP` nor `EVENT` are boot or debug output. Ignore them.
