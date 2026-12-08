@@ -14,6 +14,10 @@ class SerialCommand {
   // Other characters, including '+' and '#', stay as typed.
   static String urlDecode(const String& in);
 
+  // Escape a value for a reply field: space, '%' and control characters.
+  // Control characters must go, or an SSID holding a newline would forge a reply line.
+  static String urlEncode(const String& in);
+
  private:
   static constexpr size_t kMaxCommands = 8;
   static constexpr size_t kMaxLine = 128;

@@ -32,7 +32,8 @@ void SerialCommand::dispatch(String line) {
       return;
     }
   }
-  io_.printf("ACTION_RESP ERROR UNKNOWN_COMMAND %s\n", name.c_str());
+  // The name is not echoed back: it could hold anything the host typed.
+  io_.println("ACTION_ACK UNKNOWN ERROR");
 }
 
 static int hexValue(char c) {
@@ -53,6 +54,22 @@ String SerialCommand::urlDecode(const String& in) {
       i += 2;
     } else {
       out += in[i];  // invalid or incomplete escape is kept literally
+    }
+  }
+  return out;
+}
+
+String SerialCommand::urlEncode(const String& in) {
+  String out;
+  out.reserve(in.length());
+  for (size_t i = 0; i < in.length(); i++) {
+    uint8_t c = (uint8_t)in[i];
+    if (c == '%' || c == ' ' || c < 0x20 || c == 0x7f) {
+      char esc[4];
+      snprintf(esc, sizeof(esc), "%%%02X", c);
+      out += esc;
+    } else {
+      out += (char)c;
     }
   }
   return out;

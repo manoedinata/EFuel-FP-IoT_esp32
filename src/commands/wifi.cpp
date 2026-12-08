@@ -1,22 +1,42 @@
 #include "commands/wifi.h"
 
+#include "commands.h"
+
 // Handlers are plain function pointers, so they reach the module through this.
 static WifiManager* wifi_ = nullptr;
+
+// A request that starts an action answers one ACTION_ACK line and nothing else. The state
+// goes out only in reply to ACTION_RESP, through the print functions below.
 
 static void cmdWifiConnect(const String& args) {
   int sp = args.indexOf(' ');
   String ssid = SerialCommand::urlDecode(sp < 0 ? args : args.substring(0, sp));
   String pass = SerialCommand::urlDecode(sp < 0 ? "" : args.substring(sp + 1));
   if (ssid.isEmpty()) {
-    Serial.println("ACTION_RESP WIFI ERROR USAGE");
+    ack("WIFI_CONNECT", false);
     return;
   }
   wifi_->connect(ssid, pass);
+  ack("WIFI_CONNECT", true);
+}
+
+static void cmdWifiScan(const String& args) {
+  if (args == "ON")
+    wifi_->setScanMode(true);
+  else if (args == "OFF")
+    wifi_->setScanMode(false);
+  else if (args == "RETRY")
+    wifi_->scanNow();
+  else
+    return ack("WIFI_SCAN", false);
+  ack("WIFI_SCAN", true);
 }
 
 void printWifiStatus() { wifi_->printStatus(); }
+void printWifiScan() { wifi_->printScan(); }
 
 void registerWifiCommands(SerialCommand& commands, WifiManager& wifi) {
   wifi_ = &wifi;
   commands.on("WIFI_CONNECT", cmdWifiConnect);
+  commands.on("WIFI_SCAN", cmdWifiScan);
 }

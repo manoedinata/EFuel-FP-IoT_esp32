@@ -4,4 +4,5 @@
 
 // WiFi requests. Contract: contracts/UART-Command.md.
 void registerWifiCommands(SerialCommand& commands, WifiManager& wifi);
-void printWifiStatus();  // reply to STATUS WIFI
+void printWifiStatus();  // reply to ACTION_RESP WIFI_CONNECT
+void printWifiScan();    // reply to ACTION_RESP WIFI_SCAN

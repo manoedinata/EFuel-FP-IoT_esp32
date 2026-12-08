@@ -13,89 +13,203 @@ How a host (laptop, web dashboard) talks to the EFuel ESP32 firmware over its se
 
 Opening the port can reset the board. Wait about 2 s after opening before sending the first request.
 
+## The three prefixes
+
+| Prefix | Direction | Meaning |
+|---|---|---|
+| `ACTION_RESP <name>` | host to board | Asks for the latest state of action `<name>`. |
+| `ACTION_ACK <name> <OK\|ERROR>` | board to host | Whether the request that starts action `<name>` was carried out. |
+| `EVENT ...` | board to host | A state the host asked for, and the heartbeat. |
+
+A request that starts an action — `WIFI_CONNECT`, `WIFI_SCAN`, `PUMP` — answers exactly one
+`ACTION_ACK` line and nothing else. `OK` means the firmware acted on it, `ERROR` means it rejected
+it, which for these requests only happens when an argument is missing or misspelled. The outcome of
+the action itself is learned by polling `ACTION_RESP <name>` afterwards.
+
+`<name>` in the ack is the request's own first word, so the host can tell which request it answers.
+An unrecognised request answers `ACTION_ACK UNKNOWN ERROR`: the word the host sent is not echoed,
+because it could hold anything.
+
+`ACTION_RESP` is a request the firmware knows, so a name after it that it does not keep a state for
+answers `ACTION_ACK ACTION_RESP ERROR`, not `UNKNOWN`. A name it does keep answers only the `EVENT`
+line with that state, and no ack: the state is its own acknowledgement.
+
+The board prints on its own only `EVENT HEARTBEAT`, because the host needs it as a watchdog.
+
+```
+> WIFI_SCAN ON
+< ACTION_ACK WIFI_SCAN OK
+> ACTION_RESP WIFI_SCAN
+< EVENT WIFI_SCAN RESULT 2 1430 IRIS -47 WPA2_PSK My%20Home%20#2 -71 WPA_WPA2_PSK
+> WIFI_CONNECT IRIS secret123
+< ACTION_ACK WIFI_CONNECT OK
+> ACTION_RESP WIFI_CONNECT
+< EVENT WIFI_CONNECT CONNECTING
+> ACTION_RESP WIFI_CONNECT
+< EVENT WIFI_CONNECT CONNECTED 192.168.0.42 AA:BB:CC:DD:EE:FF
+```
+
 ## Value encoding
 
-Fields are separated by single spaces. A value that contains a space must be URL-encoded:
+Fields are separated by single spaces. A value that contains a space must be URL-encoded, in both
+directions:
 
 | Character | Write as |
 |---|---|
 | space | `%20` |
 | `%` | `%25` |
 
-Any `%XX` hex escape is decoded, so other characters may be encoded too. Characters that are not escaped, including `#`, `+` and `'`, are taken as typed. An invalid escape such as `100%` or `%zz` is kept literally.
+In a reply the firmware encodes space, `%`, and control characters (below `0x20`, and `0x7F`),
+and leaves every other character as it is. A control character would otherwise break the one
+message per line framing.
 
-## Messages from the firmware
+Any `%XX` hex escape is decoded, so other characters may be encoded too. Characters that are not
+escaped, including `#`, `+` and `'`, are taken as typed. An invalid escape such as `100%` or `%zz`
+is kept literally.
 
-Every line the firmware sends starts with one of two prefixes:
+Reason tokens (`<reason>`) never contain spaces. They are ESP-IDF disconnect reason names, for
+example `AUTH_FAIL`, `AUTH_EXPIRE`, `NO_AP_FOUND`, `HANDSHAKE_TIMEOUT`, `BEACON_TIMEOUT`,
+`NOT_ASSOCED`, or `TIMEOUT` when the driver gave no reason.
 
-- `ACTION_RESP`: a reply to a request the host sent.
-- `EVENT`: something that happened without a request, such as auto-connect at boot or a dropped connection.
-
-Reason tokens (`<reason>`) never contain spaces. They are ESP-IDF disconnect reason names, for example `AUTH_FAIL`, `AUTH_EXPIRE`, `NO_AP_FOUND`, `HANDSHAKE_TIMEOUT`, `BEACON_TIMEOUT`, `NOT_ASSOCED`, or `TIMEOUT` when the driver gave no reason.
-
-## Requests
+## Actions
 
 ### `WIFI_CONNECT <ssid> [password]`
 
-Connects to a WiFi network in station mode. Leave out the password for an open network.
+Starts a connection to a WiFi network in station mode. Leave out the password for an open network.
+
+| Reply | Meaning |
+|---|---|
+| `ACTION_ACK WIFI_CONNECT OK` | The attempt started. Poll `ACTION_RESP WIFI_CONNECT` for the outcome. |
+| `ACTION_ACK WIFI_CONNECT ERROR` | The SSID is missing. Nothing was changed. |
 
 ```
 WIFI_CONNECT My%20Home%20#2 secret123
 ```
 
-Replies:
+Behaviour:
+
+- The attempt runs for 15 s, during which the state is `CONNECTING`.
+- After those 15 s the WiFi driver keeps retrying in the background, so the state can turn from
+  `DISCONNECTED` to `CONNECTED` later without a new request.
+- The network is saved to flash only once the board has an IP. It replaces the previously saved
+  network, and the board connects to it on every boot. A failed attempt leaves the saved network
+  unchanged.
+- A new `WIFI_CONNECT` cancels any attempt that is still running.
+
+### `WIFI_SCAN <ON|OFF|RETRY>`
+
+Controls the background scan. Read the list with `ACTION_RESP WIFI_SCAN`.
 
 | Reply | Meaning |
 |---|---|
-| `ACTION_RESP WIFI CONNECTING` | The attempt started. Sent once; the result line follows within 15 s. |
-| `ACTION_RESP WIFI CONNECTED <ip> <mac>` | Connected and got an IP. Example: `ACTION_RESP WIFI CONNECTED 192.168.1.50 AA:BB:CC:DD:EE:FF` |
-| `ACTION_RESP WIFI FAIL_CONNECT <reason>` | No IP within 15 s. |
-| `ACTION_RESP WIFI SAVE_FAIL` | Connected, but the network could not be saved to flash. Follows `CONNECTED`. |
-| `ACTION_RESP WIFI ERROR USAGE` | The SSID is missing. |
+| `ACTION_ACK WIFI_SCAN OK` | The argument was carried out. |
+| `ACTION_ACK WIFI_SCAN ERROR` | The argument is not `ON`, `OFF` or `RETRY` (uppercase). Nothing was changed. |
+
+| Argument | Effect |
+|---|---|
+| `ON` | Start background scanning: one sweep now, then another every 10 s. |
+| `OFF` | Stop scanning and drop the cached list. |
+| `RETRY` | Run one extra sweep now, whatever the mode. |
 
 Behaviour:
 
-- The network is saved to flash only after `CONNECTED`. It replaces the previously saved network, and the board connects to it on every boot. A failed attempt leaves the saved network unchanged.
-- After `FAIL_CONNECT` the WiFi driver keeps retrying in the background. If it connects later, the firmware sends `EVENT WIFI CONNECTED <ip> <mac>` and saves the network.
-- A new `WIFI_CONNECT` cancels any attempt that is still running.
+- `RETRY` works whether the mode is on or off. With the mode off it leaves one cached result, which
+  stays until `OFF` drops it.
+- At most 16 networks are kept, strongest first. A name appears once, so several access points of
+  one mesh collapse into the strongest of them. Hidden networks are left out, because a scan
+  reveals no name to pass to `WIFI_CONNECT`.
+- A sweep briefly interrupts traffic while the board is connected. With the mode on that happens
+  every 10 s, so send `WIFI_SCAN OFF` once the list is no longer on screen.
 
-### `STATUS WIFI`
+### `PUMP <ON|OFF>`
 
-Reports the current WiFi state in one line. Use it to resync after opening the port, after a reboot, or after a timeout.
+Switches the water pump through relay K1 (contact J3 COM/NO). The pump is off at boot and after
+every reset.
 
-| Reply | Meaning |
-|---|---|
-| `ACTION_RESP WIFI CONNECTED <ip> <mac>` | Connected and has an IP. |
-| `ACTION_RESP WIFI CONNECTING` | A connect attempt is running (from boot or `WIFI_CONNECT`), not yet past its 15 s limit. |
-| `ACTION_RESP WIFI DISCONNECTED <reason>` | Not connected. The driver keeps retrying in the background. `<reason>` is the last disconnect reason, or `TIMEOUT`. |
-| `ACTION_RESP WIFI NO_SAVED` | No network is saved and none was requested. |
-| `ACTION_RESP STATUS ERROR USAGE` | The argument is missing or not `WIFI`. |
-
-Do not send `STATUS WIFI` while waiting for a `WIFI_CONNECT` result: its `CONNECTING` reply looks the same as the request's.
-
-### Unknown request
+```
+PUMP ON
+```
 
 | Reply | Meaning |
 |---|---|
-| `ACTION_RESP ERROR UNKNOWN_COMMAND <name>` | The first word of the line is not a known request. |
+| `ACTION_ACK PUMP OK` | The relay was switched. |
+| `ACTION_ACK PUMP ERROR` | The argument is missing or not `ON`/`OFF` (uppercase). The relay did not move. |
 
-Empty lines are ignored.
+The relay coil runs from the 5 V on J1. With only the ESP's USB connected, the firmware still
+switches its pin but the relay does not move.
 
-## Events
+## Requests for state
 
-| Event | When |
+### `ACTION_RESP WIFI_CONNECT`
+
+| Reply | Meaning |
+|---|---|
+| `EVENT WIFI_CONNECT CONNECTED <ip> <mac> [SAVE_FAIL]` | Connected and has an IP. Example: `EVENT WIFI_CONNECT CONNECTED 192.168.1.50 AA:BB:CC:DD:EE:FF` |
+| `EVENT WIFI_CONNECT CONNECTING` | An attempt is running (from boot or `WIFI_CONNECT`), not yet past its 15 s limit. |
+| `EVENT WIFI_CONNECT DISCONNECTED <reason>` | Not connected. The driver keeps retrying in the background. `<reason>` is the last disconnect reason, or `TIMEOUT`. |
+| `EVENT WIFI_CONNECT NO_SAVED` | No network is saved and none was requested. |
+
+The trailing `SAVE_FAIL` token appears when the network could not be written to flash: the board is
+connected, but will not come back to this network after a reboot. It stays on the line until the
+next `WIFI_CONNECT`.
+
+### `ACTION_RESP WIFI_SCAN`
+
+| Reply | Meaning |
+|---|---|
+| `EVENT WIFI_SCAN RESULT <count> <age_ms> <ssid> <rssi> <auth> ...` | The cached list, one line. |
+| `EVENT WIFI_SCAN SCANNING` | The first sweep has not finished, so there is nothing cached yet. |
+| `EVENT WIFI_SCAN OFF` | Nothing has been scanned since the last `WIFI_SCAN OFF`, or since boot. |
+| `EVENT WIFI_SCAN FAILED` | The last sweep gave no result and no earlier one is cached. |
+
+`RESULT` fields:
+
+| Field | Value |
+|---|---|
+| `<count>` | How many networks follow, `0` to 16. |
+| `<age_ms>` | Milliseconds since the sweep that produced the list finished. |
+| `<ssid> <rssi> <auth>` | Repeated `<count>` times: name URL-encoded, signal in dBm (always negative, e.g. `-62`), and one of `OPEN`, `WEP`, `WPA_PSK`, `WPA2_PSK`, `WPA_WPA2_PSK`, `ENTERPRISE`, `WPA3_PSK`, `WPA2_WPA3_PSK`, `WAPI_PSK`, `UNKNOWN`. Pass no password with `WIFI_CONNECT` for `OPEN`. |
+
+Read the list as `<count>` groups of three tokens after `<age_ms>`. Nothing follows the list, so a
+later field would go before `<ssid>`, not at the end of the line.
+
+This reply never waits for the radio. Send `WIFI_SCAN ON` or `WIFI_SCAN RETRY` first, or the reply
+is `OFF`.
+
+### `ACTION_RESP PUMP`
+
+| Reply | Meaning |
+|---|---|
+| `EVENT PUMP ON` | The firmware is driving the relay closed. |
+| `EVENT PUMP OFF` | The relay is open. |
+| `ACTION_ACK ACTION_RESP ERROR` | Reply to any other name after `ACTION_RESP`: there is no such state. |
+
+This is what the firmware last commanded, not a measurement: it cannot tell whether the relay has
+5 V or the pump is drawing current.
+
+## Heartbeat
+
+| Line | When |
 |---|---|
 | `EVENT HEARTBEAT <uptime_ms>` | Every 500 ms, from boot on. `<uptime_ms>` is milliseconds since boot; it wraps after about 49 days. |
-| `EVENT WIFI NO_SAVED` | At boot, no network is saved. |
-| `EVENT WIFI CONNECTING` | At boot, auto-connect to the saved network started. Sent once. |
-| `EVENT WIFI CONNECTED <ip> <mac>` | A connection that no request is waiting for came up: boot auto-connect, reconnect after a drop, or late success after `FAIL_CONNECT`. |
-| `EVENT WIFI FAIL_CONNECT <reason>` | Boot auto-connect got no IP within 15 s. The driver keeps retrying. |
-| `EVENT WIFI LOST <reason>` | An established connection dropped. The driver reconnects on its own. |
+
+This is the only line the firmware sends unrequested.
 
 ## Notes for host software
 
-- Use `EVENT HEARTBEAT` as a watchdog. If no heartbeat arrives for 1.5 s (3 missed beats), treat the board as disconnected or hung. If `<uptime_ms>` is smaller than in the previous heartbeat (and not near the 49-day wrap), the board rebooted: any request in flight is lost.
-- Replies carry no request ID. Send one request and wait for its result line before sending the next.
-- After `ACTION_RESP WIFI CONNECTING`, wait about 16 s for the result line. If none comes, send `STATUS WIFI`. Liveness comes from `EVENT HEARTBEAT`, not from repeated replies.
-- Match on the first three tokens (`ACTION_RESP WIFI CONNECTED`) and read the remaining tokens as fields. New fields may be appended at the end of a line later.
-- Lines that start with neither `ACTION_RESP` nor `EVENT` are boot or debug output. Ignore them.
+- Use `EVENT HEARTBEAT` as a watchdog. If no heartbeat arrives for 1.5 s (3 missed beats), treat
+  the board as disconnected or hung. If `<uptime_ms>` is smaller than in the previous heartbeat
+  (and not near the 49-day wrap), the board rebooted: the pump is off again, and the WiFi state
+  starts over.
+- Replies carry no request ID. Send one `ACTION_RESP` and wait for its reply before the next.
+- Every request is answered within milliseconds, because no reply ever waits for the radio. If
+  nothing comes back, the line never arrived: the port is gone, or the board is hung.
+- After `WIFI_CONNECT`, poll `ACTION_RESP WIFI_CONNECT` until it stops answering `CONNECTING`,
+  which takes up to 16 s. Once a second is plenty.
+- `ACTION_ACK ... OK` only says the firmware accepted the request. Whether the pump moved or the
+  network came up is a separate question, answered by `ACTION_RESP <name>`.
+- Match on the first three tokens (`EVENT WIFI_CONNECT CONNECTED`, `ACTION_ACK PUMP OK`) and read
+  the remaining tokens as fields. New fields may be appended at the end of a line later, except on the
+  `EVENT WIFI_SCAN RESULT` line, which ends with a variable-length list.
+- Lines that start with neither `EVENT` nor `ACTION_ACK` are boot or debug output. Ignore them.
+  `ACTION_RESP` is a word the host sends, so the board never starts a line with it.
