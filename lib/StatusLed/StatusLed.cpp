@@ -1,9 +1,7 @@
 #include "StatusLed.h"
 
-StatusLed::StatusLed(uint8_t pin, uint32_t blinkMs) : pin_(pin), blinkMs_(blinkMs) {}
+StatusLed::StatusLed(uint8_t pin) : pin_(pin) {}
 
 void StatusLed::begin() { pinMode(pin_, OUTPUT); }
 
-void StatusLed::update(bool ok) {
-  digitalWrite(pin_, ok || (millis() / blinkMs_) % 2);
-}
+void StatusLed::update(bool ok) { digitalWrite(pin_, ok); }
