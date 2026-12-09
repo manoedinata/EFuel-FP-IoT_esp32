@@ -1,0 +1,4 @@
+# Matches the existing code: Google style, 100 columns, one-line case labels.
+BasedOnStyle: Google
+ColumnLimit: 100
+AllowShortCaseLabelsOnASingleLine: true
