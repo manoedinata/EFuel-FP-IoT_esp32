@@ -1,4 +1,4 @@
-#include "Heartbeat.h"
+#include "heartbeat.h"
 
 void Heartbeat::update() {
   uint32_t now = millis();
