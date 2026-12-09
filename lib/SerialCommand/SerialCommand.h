@@ -19,7 +19,7 @@ class SerialCommand {
   static String urlEncode(const String& in);
 
  private:
-  static constexpr size_t kMaxCommands = 8;
+  static constexpr size_t kMaxCommands = 16;
   static constexpr size_t kMaxLine = 128;
 
   void dispatch(String line);

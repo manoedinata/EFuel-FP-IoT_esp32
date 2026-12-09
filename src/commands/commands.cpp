@@ -1,5 +1,6 @@
 #include "commands.h"
 
+#include "commands/gas.h"
 #include "commands/pump.h"
 #include "commands/wifi.h"
 
@@ -27,5 +28,6 @@ static void cmdActionResp(const String& args) {
 void registerCommands(SerialCommand& commands, WifiManager& wifi) {
   registerWifiCommands(commands, wifi);
   registerPumpCommands(commands);
+  registerGasCommands(commands);
   commands.on("ACTION_RESP", cmdActionResp);
 }

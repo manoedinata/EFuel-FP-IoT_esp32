@@ -232,6 +232,40 @@ is `OFF`.
 This is what the firmware last commanded, not a measurement: it cannot tell whether the relay has
 5 V or the pump is drawing current.
 
+## Sensor readings
+
+### `MQ3` and `MQ135`
+
+Read one gas sensor now. Both take no argument; anything after the name is ignored.
+
+| Request | Sensor | Board position | ADC input |
+|---|---|---|---|
+| `MQ3` | MQ-3 (alcohol) | Sensor 3, load resistor 20 kΩ | ADS1 (0x48) AIN2 |
+| `MQ135` | MQ-135 (air quality) | Sensor 2, load resistor about 9.5 kΩ | ADS1 (0x48) AIN1 |
+
+| Reply | Meaning |
+|---|---|
+| `EVENT MQ3 <raw> <volts>` | Example: `EVENT MQ3 3378 0.633` |
+| `EVENT MQ135 <raw> <volts>` | Example: `EVENT MQ135 4160 0.780` |
+| `ACTION_ACK MQ3 ERROR` / `ACTION_ACK MQ135 ERROR` | The ADS1115 did not answer. Nothing was read. |
+
+| Field | Value |
+|---|---|
+| `<raw>` | ADS1115 count, a signed 16-bit integer. One count is 0.1875 mV. Near 0 V it can read `-1`. |
+| `<volts>` | The sensor's output voltage, three decimals: `<raw>` × 6.144 / 32768. |
+
+Behaviour:
+
+- Every request does a fresh conversion, which takes about 10 ms. Nothing is cached.
+- The voltage rises as the gas gets stronger. It is not converted to ppm, because the sensors are
+  not calibrated.
+- The ADS1115 and the sensor heaters run from the 5 V on J1. With only the ESP's USB connected,
+  the reply is `ERROR`.
+- Leave the heaters on for several minutes before trusting a reading. A new sensor keeps drifting
+  for its first 24 to 48 hours of heating.
+- Switching the pump relay lowers the 5 V rail briefly, which shifts both readings. Read the
+  sensors before switching, or about 1 s after.
+
 ## Heartbeat
 
 | Line | When |
