@@ -10,6 +10,9 @@ class WifiManager {
   explicit WifiManager(uint32_t timeoutMs = 15000) : timeoutMs_(timeoutMs) {}
   void begin(const char* hostname);
   void connect(const String& ssid, const String& pass);
+  // Drops the link and stops the driver's retries. The saved network stays in NVS, so a
+  // reboot connects again; only connect() or a reboot undoes this.
+  void disconnect();
   void update();  // call every loop
   bool isConnected() const { return gotIp_; }
   void printStatus() const;  // one EVENT WIFI_CONNECT line with the current state
@@ -50,6 +53,7 @@ class WifiManager {
   bool pending_ = false;     // waiting for the result of a connect attempt
   bool saveFailed_ = false;  // the last connect could not write Preferences
   bool hasSaved_ = false;    // a network is saved in Preferences
+  bool hostOff_ = false;     // the host asked to stay off the network
   bool txMax_ = false;       // full transmit power instead of the 8.5 dBm default
   bool scanMode_ = false;    // periodic sweeps, switched by WIFI_SCAN ON/OFF
   bool scanning_ = false;    // a sweep is in flight

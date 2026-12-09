@@ -21,7 +21,7 @@ Opening the port can reset the board. Wait about 2 s after opening before sendin
 | `ACTION_ACK <name> <OK\|ERROR>` | board to host | Whether the request that starts action `<name>` was carried out. |
 | `EVENT ...` | board to host | A state the host asked for, and the heartbeat. |
 
-A request that starts an action — `WIFI_CONNECT`, `WIFI_SCAN`, `PUMP` — answers exactly one
+A request that starts an action — `WIFI_CONNECT`, `WIFI_DISCONNECT`, `WIFI_SCAN`, `PUMP` — answers exactly one
 `ACTION_ACK` line and nothing else. `OK` means the firmware acted on it, `ERROR` means it rejected
 it, which for these requests only happens when an argument is missing or misspelled. The outcome of
 the action itself is learned by polling `ACTION_RESP <name>` afterwards.
@@ -101,6 +101,23 @@ Behaviour:
   unchanged.
 - A new `WIFI_CONNECT` cancels any attempt that is still running.
 
+### `WIFI_DISCONNECT`
+
+Drops the link and stops the driver's background retries. Takes no argument; anything after the
+name is ignored.
+
+| Reply | Meaning |
+|---|---|
+| `ACTION_ACK WIFI_DISCONNECT OK` | The station was taken off the network. The state turns to `OFF`. |
+
+Behaviour:
+
+- The saved network stays in flash, so the board connects to it again on the next boot. Nothing is
+  forgotten and nothing is erased.
+- The board stays off until the next `WIFI_CONNECT` or a reboot. A `WIFI_SCAN` does not rejoin.
+- An attempt still running is cancelled, and the network it was for is not saved even if that
+  attempt lands afterwards.
+
 ### `WIFI_SCAN <ON|OFF|RETRY>`
 
 Controls the background scan. Read the list with `ACTION_RESP WIFI_SCAN`.
@@ -168,6 +185,7 @@ switches its pin but the relay does not move.
 | `EVENT WIFI_CONNECT CONNECTED <ip> <mac> [SAVE_FAIL]` | Connected and has an IP. Example: `EVENT WIFI_CONNECT CONNECTED 192.168.1.50 AA:BB:CC:DD:EE:FF` |
 | `EVENT WIFI_CONNECT CONNECTING` | An attempt is running (from boot or `WIFI_CONNECT`), not yet past its 15 s limit. |
 | `EVENT WIFI_CONNECT DISCONNECTED <reason>` | Not connected. The driver keeps retrying in the background. `<reason>` is the last disconnect reason, or `TIMEOUT`. |
+| `EVENT WIFI_CONNECT OFF` | `WIFI_DISCONNECT` took the station off the network. It stays off until the next `WIFI_CONNECT` or a reboot. |
 | `EVENT WIFI_CONNECT NO_SAVED` | No network is saved and none was requested. |
 
 The trailing `SAVE_FAIL` token appears when the network could not be written to flash: the board is

@@ -72,6 +72,17 @@ void WifiManager::connect(const String& ssid, const String& pass) {
   applyTxPower();
 }
 
+// The host wants the station off. The driver would otherwise keep retrying forever, and a
+// scan in flight would rejoin at the end of its sweep.
+void WifiManager::disconnect() {
+  hostOff_ = true;
+  pending_ = false;
+  scanResume_ = false;  // nothing to rejoin: the host asked to stay off
+  newSsid_ = newPass_ = "";  // an attempt still in flight must not be saved if it lands
+  WiFi.setAutoReconnect(false);
+  WiFi.disconnect();
+}
+
 // Full TX power makes many ESP32-C3 boards fail to associate (NOT_ASSOCED) because of their
 // poor antenna design, so the default is 8.5 dBm. Set after begin(), which can reset it.
 void WifiManager::applyTxPower() {
@@ -93,6 +104,7 @@ void WifiManager::printTxPower() const {
 }
 
 void WifiManager::startAttempt() {
+  hostOff_ = false;
   gotIp_ = false;
   lastReason_ = 0;
   pending_ = true;
@@ -127,7 +139,9 @@ void WifiManager::scanNow() {
   // esp_wifi_scan_start refuses with ESP_ERR_WIFI_STATE while the station is associating, and
   // setAutoReconnect keeps it associating forever when the saved network is out of reach, so a
   // scan would never run. Leave that retry loop first, and rejoin once the sweep is over.
-  if (!gotIp_ && !scanResume_) {
+  // hostOff_ leaves the station idle already, and rejoining after the sweep would undo
+  // the disconnect the host asked for.
+  if (!gotIp_ && !scanResume_ && !hostOff_) {
     scanResume_ = true;
     WiFi.setAutoReconnect(false);
     WiFi.disconnect(false, false);
@@ -264,6 +278,8 @@ void WifiManager::printStatus() const {
   if (gotIp_)
     Serial.printf("EVENT WIFI_CONNECT CONNECTED %s %s%s\n", WiFi.localIP().toString().c_str(),
                   WiFi.macAddress().c_str(), saveFailed_ ? " SAVE_FAIL" : "");
+  else if (hostOff_)
+    Serial.println("EVENT WIFI_CONNECT OFF");
   else if (pending_)
     Serial.println("EVENT WIFI_CONNECT CONNECTING");
   else if (!hasSaved_ && newSsid_.isEmpty())  // nothing saved and nothing tried

@@ -20,6 +20,11 @@ static void cmdWifiConnect(const String& args) {
   ack("WIFI_CONNECT", true);
 }
 
+static void cmdWifiDisconnect(const String&) {  // takes no argument
+  wifi_->disconnect();
+  ack("WIFI_DISCONNECT", true);
+}
+
 static void cmdWifiScan(const String& args) {
   if (args == "ON")
     wifi_->setScanMode(true);
@@ -49,6 +54,7 @@ void printWifiTxPower() { wifi_->printTxPower(); }
 void registerWifiCommands(SerialCommand& commands, WifiManager& wifi) {
   wifi_ = &wifi;
   commands.on("WIFI_CONNECT", cmdWifiConnect);
+  commands.on("WIFI_DISCONNECT", cmdWifiDisconnect);
   commands.on("WIFI_SCAN", cmdWifiScan);
   commands.on("WIFI_TXPOWER", cmdWifiTxPower);
 }
