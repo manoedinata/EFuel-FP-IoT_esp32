@@ -30,7 +30,12 @@ void WifiManager::begin(const char* hostname) {
       gotIp_ = true;
     } else if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
       gotIp_ = false;
-      lastReason_ = info.wifi_sta_disconnected.reason;
+      // STA_LEAVING is what the driver reports for the disconnects this class asks for itself,
+      // in begin(), connect() and before a scan. Recording it would hide the real last reason.
+      // shortcut: an AP that deauthenticates us with that same reason is therefore not
+      // reported either. Revisit if a host ever acts on the reason token.
+      if (info.wifi_sta_disconnected.reason != WIFI_REASON_STA_LEAVING)
+        lastReason_ = info.wifi_sta_disconnected.reason;
     }
   });
   WiFi.mode(WIFI_STA);
@@ -44,12 +49,13 @@ void WifiManager::begin(const char* hostname) {
   prefs.begin(kPrefs, true);
   String ssid = prefs.getString("ssid", "");
   String pass = prefs.getString("pass", "");
+  txMax_ = prefs.getBool("txmax", false);
   prefs.end();
   if (ssid.isEmpty()) return;
   hasSaved_ = true;
   startAttempt();
   WiFi.begin(ssid.c_str(), pass.c_str());
-  limitTxPower();
+  applyTxPower();
 }
 
 void WifiManager::connect(const String& ssid, const String& pass) {
@@ -63,12 +69,28 @@ void WifiManager::connect(const String& ssid, const String& pass) {
   newSsid_ = ssid;
   newPass_ = pass;
   WiFi.begin(ssid.c_str(), pass.c_str());
-  limitTxPower();
+  applyTxPower();
 }
 
-// Full TX power makes many ESP32-C3 boards fail to associate (NOT_ASSOCED) because of
-// their poor antenna design. Set after begin(), which can reset it.
-void WifiManager::limitTxPower() { WiFi.setTxPower(WIFI_POWER_8_5dBm); }
+// Full TX power makes many ESP32-C3 boards fail to associate (NOT_ASSOCED) because of their
+// poor antenna design, so the default is 8.5 dBm. Set after begin(), which can reset it.
+void WifiManager::applyTxPower() {
+  WiFi.setTxPower(txMax_ ? WIFI_POWER_19_5dBm : WIFI_POWER_8_5dBm);
+}
+
+void WifiManager::setTxPowerMax(bool max) {
+  txMax_ = max;
+  applyTxPower();
+  Preferences prefs;
+  prefs.begin(kPrefs, false);
+  prefs.putBool("txmax", max);
+  prefs.end();
+}
+
+void WifiManager::printTxPower() const {
+  // getTxPower() counts quarter dBm.
+  Serial.printf("EVENT WIFI_TXPOWER %s %.2f\n", txMax_ ? "MAX" : "LOW", (int)WiFi.getTxPower() / 4.0f);
+}
 
 void WifiManager::startAttempt() {
   gotIp_ = false;
@@ -94,6 +116,7 @@ void WifiManager::setScanMode(bool on) {
     WiFi.scanDelete();
     scanning_ = false;
   }
+  rejoinAfterScan();
   hasScan_ = false;  // do not serve a list from before the mode was switched off
   scanFailed_ = false;
   scanCount_ = 0;
@@ -101,19 +124,41 @@ void WifiManager::setScanMode(bool on) {
 
 void WifiManager::scanNow() {
   if (scanning_) return;
+  // esp_wifi_scan_start refuses with ESP_ERR_WIFI_STATE while the station is associating, and
+  // setAutoReconnect keeps it associating forever when the saved network is out of reach, so a
+  // scan would never run. Leave that retry loop first, and rejoin once the sweep is over.
+  if (!gotIp_ && !scanResume_) {
+    scanResume_ = true;
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false, false);
+    delay(100);  // let the DISCONNECTED event land before the scan starts
+  }
   // Async: a blocking scan takes seconds, which would stall loop() and the heartbeat.
   if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {
     scanFailed_ = true;
     scanDoneAt_ = millis();
+    rejoinAfterScan();
     return;
   }
   scanning_ = true;
   scanStart_ = millis();
 }
 
+// Undoes what scanNow() did to get the radio free.
+void WifiManager::rejoinAfterScan() {
+  if (!scanResume_) return;
+  scanResume_ = false;
+  WiFi.setAutoReconnect(true);
+  if (hasSaved_ || !newSsid_.isEmpty()) {
+    WiFi.begin();  // the credentials are still in the driver's config, in RAM
+    applyTxPower();
+  }
+}
+
 void WifiManager::pollScan() {
   if (!scanning_) {
-    if (scanMode_ && millis() - scanDoneAt_ >= kScanIntervalMs) scanNow();
+    // Never interrupt an attempt the host is waiting on: defer the sweep instead.
+    if (scanMode_ && !pending_ && millis() - scanDoneAt_ >= kScanIntervalMs) scanNow();
     return;
   }
   int16_t found = WiFi.scanComplete();
@@ -129,6 +174,7 @@ void WifiManager::pollScan() {
   else
     cacheScan(found);
   WiFi.scanDelete();
+  rejoinAfterScan();
 }
 
 // Keeps the strongest kMaxScanAps networks, one entry per name, strongest first.

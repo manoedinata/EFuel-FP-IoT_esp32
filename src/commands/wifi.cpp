@@ -32,11 +32,23 @@ static void cmdWifiScan(const String& args) {
   ack("WIFI_SCAN", true);
 }
 
+static void cmdWifiTxPower(const String& args) {
+  if (args == "MAX")
+    wifi_->setTxPowerMax(true);
+  else if (args == "LOW")
+    wifi_->setTxPowerMax(false);
+  else
+    return ack("WIFI_TXPOWER", false);
+  ack("WIFI_TXPOWER", true);
+}
+
 void printWifiStatus() { wifi_->printStatus(); }
 void printWifiScan() { wifi_->printScan(); }
+void printWifiTxPower() { wifi_->printTxPower(); }
 
 void registerWifiCommands(SerialCommand& commands, WifiManager& wifi) {
   wifi_ = &wifi;
   commands.on("WIFI_CONNECT", cmdWifiConnect);
   commands.on("WIFI_SCAN", cmdWifiScan);
+  commands.on("WIFI_TXPOWER", cmdWifiTxPower);
 }

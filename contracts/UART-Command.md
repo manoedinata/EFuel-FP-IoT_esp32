@@ -71,6 +71,11 @@ Reason tokens (`<reason>`) never contain spaces. They are ESP-IDF disconnect rea
 example `AUTH_FAIL`, `AUTH_EXPIRE`, `NO_AP_FOUND`, `HANDSHAKE_TIMEOUT`, `BEACON_TIMEOUT`,
 `NOT_ASSOCED`, or `TIMEOUT` when the driver gave no reason.
 
+`STA_LEAVING` is never reported. The firmware disconnects the station itself in several places,
+including before a scan, and the driver reports that as `STA_LEAVING`; recording it would hide the
+real reason the board is not connected. An access point that deauthenticates the board with that
+same reason is therefore not reported either.
+
 ## Actions
 
 ### `WIFI_CONNECT <ssid> [password]`
@@ -120,6 +125,22 @@ Behaviour:
   reveals no name to pass to `WIFI_CONNECT`.
 - A sweep briefly interrupts traffic while the board is connected. With the mode on that happens
   every 10 s, so send `WIFI_SCAN OFF` once the list is no longer on screen.
+
+### `WIFI_TXPOWER <MAX|LOW>`
+
+Sets the radio's transmit power. The choice is saved to flash and survives a reboot.
+
+| Reply | Meaning |
+|---|---|
+| `ACTION_ACK WIFI_TXPOWER OK` | The power was set and saved. |
+| `ACTION_ACK WIFI_TXPOWER ERROR` | The argument is not `MAX` or `LOW` (uppercase). Nothing was changed. |
+
+| Argument | Power | When |
+|---|---|---|
+| `LOW` | 8.5 dBm | The default. Full power stops some ESP32-C3 boards associating at all, because of their antenna design, so a board that fails with `NOT_ASSOCED` belongs here. |
+| `MAX` | 19.5 dBm | Reaches a distant access point. On the board here it turned `NO_AP_FOUND` into `AUTH_EXPIRE` on an access point at -95 dBm, which is the radio's floor. |
+
+It takes effect on the next association, not on the link in progress, so set it before `WIFI_CONNECT`. It does not change receive sensitivity: an access point the board can barely hear stays out of reach whatever this is set to.
 
 ### `PUMP <ON|OFF>`
 
@@ -175,6 +196,12 @@ later field would go before `<ssid>`, not at the end of the line.
 
 This reply never waits for the radio. Send `WIFI_SCAN ON` or `WIFI_SCAN RETRY` first, or the reply
 is `OFF`.
+
+### `ACTION_RESP WIFI_TXPOWER`
+
+| Reply | Meaning |
+|---|---|
+| `EVENT WIFI_TXPOWER <MAX\|LOW> <dBm>` | The saved choice, and the power the radio reports, in dBm with two decimals. Example: `EVENT WIFI_TXPOWER LOW 8.50` |
 
 ### `ACTION_RESP PUMP`
 

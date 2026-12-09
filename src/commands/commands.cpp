@@ -16,6 +16,8 @@ static void cmdActionResp(const String& args) {
     printWifiStatus();
   else if (args == "WIFI_SCAN")
     printWifiScan();
+  else if (args == "WIFI_TXPOWER")
+    printWifiTxPower();
   else if (args == "PUMP")
     printPumpStatus();
   else
