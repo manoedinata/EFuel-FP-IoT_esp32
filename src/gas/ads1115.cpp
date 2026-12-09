@@ -3,7 +3,7 @@
 #include <Wire.h>
 
 bool ads1115Read(uint8_t address, uint8_t channel, int16_t& raw) {
-  const uint16_t config = 0x8000                    // OS: start a conversion
+  const uint16_t config = 0x8000                   // OS: start a conversion
                           | (0x4 + channel) << 12  // MUX: AINx vs GND
                           | 0x0 << 9               // PGA: +-6.144 V
                           | 0x0100                 // MODE: single-shot

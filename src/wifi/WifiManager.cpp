@@ -77,7 +77,7 @@ void WifiManager::connect(const String& ssid, const String& pass) {
 void WifiManager::disconnect() {
   hostOff_ = true;
   pending_ = false;
-  scanResume_ = false;  // nothing to rejoin: the host asked to stay off
+  scanResume_ = false;       // nothing to rejoin: the host asked to stay off
   newSsid_ = newPass_ = "";  // an attempt still in flight must not be saved if it lands
   WiFi.setAutoReconnect(false);
   WiFi.disconnect();
@@ -100,7 +100,8 @@ void WifiManager::setTxPowerMax(bool max) {
 
 void WifiManager::printTxPower() const {
   // getTxPower() counts quarter dBm.
-  Serial.printf("EVENT WIFI_TXPOWER %s %.2f\n", txMax_ ? "MAX" : "LOW", (int)WiFi.getTxPower() / 4.0f);
+  Serial.printf("EVENT WIFI_TXPOWER %s %.2f\n", txMax_ ? "MAX" : "LOW",
+                (int)WiFi.getTxPower() / 4.0f);
 }
 
 void WifiManager::startAttempt() {
@@ -113,8 +114,7 @@ void WifiManager::startAttempt() {
 }
 
 const char* WifiManager::reasonName() const {
-  return lastReason_ ? WiFi.disconnectReasonName((wifi_err_reason_t)lastReason_)
-                     : "TIMEOUT";
+  return lastReason_ ? WiFi.disconnectReasonName((wifi_err_reason_t)lastReason_) : "TIMEOUT";
 }
 
 void WifiManager::setScanMode(bool on) {
@@ -243,8 +243,8 @@ void WifiManager::printScan() const {
   Serial.printf("EVENT WIFI_SCAN RESULT %u %lu", scanCount_,
                 (unsigned long)(millis() - scanDoneAt_));
   for (size_t i = 0; i < scanCount_; i++)
-    Serial.printf(" %s %ld %s", SerialCommand::urlEncode(scan_[i].ssid).c_str(),
-                  scan_[i].rssi, scan_[i].auth);
+    Serial.printf(" %s %ld %s", SerialCommand::urlEncode(scan_[i].ssid).c_str(), scan_[i].rssi,
+                  scan_[i].auth);
   Serial.println();
 }
 

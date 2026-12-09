@@ -1,10 +1,10 @@
 #include <Arduino.h>
-#include "heartbeat.h"
 #include <SerialCommand.h>
-#include "statusled.h"
-#include "wifi/WifiManager.h"
 
 #include "commands/commands.h"
+#include "heartbeat.h"
+#include "statusled.h"
+#include "wifi/WifiManager.h"
 
 StatusLed led;
 WifiManager wifi;

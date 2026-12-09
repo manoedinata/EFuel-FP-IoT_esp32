@@ -1,5 +1,6 @@
 #pragma once
 #include <SerialCommand.h>
+
 #include "wifi/WifiManager.h"
 
 // Registers every UART command the firmware understands. Contract: contracts/UART-Command.md.
