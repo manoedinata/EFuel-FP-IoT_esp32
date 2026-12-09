@@ -1,4 +1,4 @@
-#include "WifiManager.h"
+#include "wifi/WifiManager.h"
 
 #include <Preferences.h>
 #include <SerialCommand.h>

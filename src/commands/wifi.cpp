@@ -1,6 +1,6 @@
 #include "commands/wifi.h"
 
-#include "commands.h"
+#include "commands/commands.h"
 
 // Handlers are plain function pointers, so they reach the module through this.
 static WifiManager* wifi_ = nullptr;

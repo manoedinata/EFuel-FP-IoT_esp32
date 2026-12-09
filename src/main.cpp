@@ -2,9 +2,9 @@
 #include <Heartbeat.h>
 #include <SerialCommand.h>
 #include <StatusLed.h>
-#include <WifiManager.h>
+#include "wifi/WifiManager.h"
 
-#include "commands.h"
+#include "commands/commands.h"
 
 StatusLed led;
 WifiManager wifi;
