@@ -295,6 +295,26 @@ Behaviour:
 - Switching the pump relay lowers the 5 V rail briefly, which shifts every reading. Read the
   sensors before switching, or about 1 s after.
 
+### `MQ`
+
+Reads all five sensors in one request. Takes no argument; anything after the name is ignored. Over
+MQTT use this instead of five requests, which cost a round trip each.
+
+| Reply | Meaning |
+|---|---|
+| `EVENT MQ <name> <raw> <volts> ...` | Every sensor in one line, in the order `MQ2`, `MQ3`, `MQ5`, `MQ6`, `MQ135`. |
+| `ACTION_ACK MQ ERROR` | Neither ADS1115 answered. Nothing was read. |
+
+```
+> MQ
+< EVENT MQ MQ2 2101 0.394 MQ3 3378 0.633 MQ5 - - MQ6 1874 0.351 MQ135 4160 0.780
+```
+
+Read the line as groups of three tokens after `EVENT MQ`, and find a sensor by its `<name>`: a
+sensor added later becomes another group at the end. `<raw>` and `<volts>` are the same as above.
+Both are `-` when that sensor could not be read; here the second ADS1115, with the MQ-5, did not
+answer. The sensors are read one after another, about 50 ms for all five.
+
 ## Heartbeat
 
 | Line | When |
@@ -318,6 +338,6 @@ This is the only line the firmware sends unrequested.
   network came up is a separate question, answered by `ACTION_RESP <name>`.
 - Match on the first three tokens (`EVENT WIFI_CONNECT CONNECTED`, `ACTION_ACK PUMP OK`) and read
   the remaining tokens as fields. New fields may be appended at the end of a line later, except on the
-  `EVENT WIFI_SCAN RESULT` line, which ends with a variable-length list.
+  `EVENT WIFI_SCAN RESULT` and `EVENT MQ` lines, which end with a list.
 - Lines that start with neither `EVENT` nor `ACTION_ACK` are boot or debug output. Ignore them.
   `ACTION_RESP` is a word the host sends, so the board never starts a line with it.
