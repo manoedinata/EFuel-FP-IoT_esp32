@@ -159,19 +159,24 @@ Sets the radio's transmit power. The choice is saved to flash and survives a reb
 
 It takes effect on the next association, not on the link in progress, so set it before `WIFI_CONNECT`. It does not change receive sensitivity: an access point the board can barely hear stays out of reach whatever this is set to.
 
-### `PUMP <ON|OFF>`
+### `PUMP <ON|OFF> [seconds]`
 
-Switches the water pump through relay K1 (contact J3 COM/NO). The pump is off at boot and after
+Switches the air pump through relay K1 (contact J3 COM/NO). The pump is off at boot and after
 every reset.
 
 ```
-PUMP ON
+PUMP ON 120
 ```
+
+`ON` takes an optional limit in whole seconds, `1` to `600`, after which the board turns the pump
+off by itself, even if the host is gone by then. Without it the pump stays on until `PUMP OFF` or
+a reset. The board does not report the moment it turns off: poll `ACTION_RESP PUMP`. A new `PUMP`
+request replaces the limit of an earlier one.
 
 | Reply | Meaning |
 |---|---|
 | `ACTION_ACK PUMP OK` | The relay was switched. |
-| `ACTION_ACK PUMP ERROR` | The argument is missing or not `ON`/`OFF` (uppercase). The relay did not move. |
+| `ACTION_ACK PUMP ERROR` | The argument is missing or not `ON`/`OFF` (uppercase), or the limit is not a whole number from 1 to 600. The relay did not move. |
 
 The relay coil runs from the 5 V on J1. With only the ESP's USB connected, the firmware still
 switches its pin but the relay does not move.
