@@ -32,7 +32,7 @@ bool BoardCommunication::beginMqtt(const char* uri, const char* username, const 
   txQueue_ = xQueueCreate(kTxQueueLines, sizeof(char*));
   mqtt_ = esp_mqtt_client_init(&config);
   if (!rxQueue_ || !txQueue_ || !mqtt_) return false;
-  if (xTaskCreate(mqttTxTask, "mqtt_tx", 3072, this, 1, nullptr) != pdPASS) return false;
+  if (xTaskCreate(mqttTxTask, "mqtt_tx", 6144, this, 1, nullptr) != pdPASS) return false;
   esp_mqtt_client_register_event(mqtt_, MQTT_EVENT_ANY, onMqttEvent, this);
   return esp_mqtt_client_start(mqtt_) == ESP_OK;
 }
@@ -66,7 +66,8 @@ void BoardCommunication::mqttTxTask(void* arg) {
     if (xQueueReceive(self->txQueue_, &line, portMAX_DELAY) != pdTRUE) continue;
     // Not after a disconnect: an old reply would look like the answer to a newer request.
     if (self->mqttConnected_)
-      esp_mqtt_client_enqueue(self->mqtt_, self->outTopic_.c_str(), line, 0, 0, 0, true);
+      // Not enqueue(): that waits up to 1 s for the MQTT task to wake.
+      esp_mqtt_client_publish(self->mqtt_, self->outTopic_.c_str(), line, 0, 0, 0);
     free(line);
   }
 }
