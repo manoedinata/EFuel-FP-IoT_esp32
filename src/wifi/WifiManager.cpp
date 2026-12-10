@@ -1,8 +1,10 @@
 #include "wifi/WifiManager.h"
 
+#include <BoardCommunication.h>
 #include <Preferences.h>
-#include <SerialCommand.h>
 #include <esp_wifi.h>
+
+#include "board.h"
 
 static const char* kPrefs = "wifi";
 static const uint32_t kScanTimeoutMs = 15000;
@@ -100,8 +102,8 @@ void WifiManager::setTxPowerMax(bool max) {
 
 void WifiManager::printTxPower() const {
   // getTxPower() counts quarter dBm.
-  Serial.printf("EVENT WIFI_TXPOWER %s %.2f\n", txMax_ ? "MAX" : "LOW",
-                (int)WiFi.getTxPower() / 4.0f);
+  board.printf("EVENT WIFI_TXPOWER %s %.2f\n", txMax_ ? "MAX" : "LOW",
+               (int)WiFi.getTxPower() / 4.0f);
 }
 
 void WifiManager::startAttempt() {
@@ -233,19 +235,19 @@ void WifiManager::cacheScan(int16_t found) {
 void WifiManager::printScan() const {
   if (!hasScan_) {
     if (scanning_)
-      Serial.println("EVENT WIFI_SCAN SCANNING");
+      board.println("EVENT WIFI_SCAN SCANNING");
     else if (scanFailed_)
-      Serial.println("EVENT WIFI_SCAN FAILED");
+      board.println("EVENT WIFI_SCAN FAILED");
     else
-      Serial.println("EVENT WIFI_SCAN OFF");
+      board.println("EVENT WIFI_SCAN OFF");
     return;
   }
-  Serial.printf("EVENT WIFI_SCAN RESULT %u %lu", scanCount_,
-                (unsigned long)(millis() - scanDoneAt_));
+  board.printf("EVENT WIFI_SCAN RESULT %u %lu", scanCount_,
+               (unsigned long)(millis() - scanDoneAt_));
   for (size_t i = 0; i < scanCount_; i++)
-    Serial.printf(" %s %ld %s", SerialCommand::urlEncode(scan_[i].ssid).c_str(), scan_[i].rssi,
-                  scan_[i].auth);
-  Serial.println();
+    board.printf(" %s %ld %s", BoardCommunication::urlEncode(scan_[i].ssid).c_str(), scan_[i].rssi,
+                 scan_[i].auth);
+  board.println();
 }
 
 void WifiManager::update() {
@@ -276,14 +278,14 @@ void WifiManager::saveNetwork() {
 
 void WifiManager::printStatus() const {
   if (gotIp_)
-    Serial.printf("EVENT WIFI_CONNECT CONNECTED %s %s%s\n", WiFi.localIP().toString().c_str(),
-                  WiFi.macAddress().c_str(), saveFailed_ ? " SAVE_FAIL" : "");
+    board.printf("EVENT WIFI_CONNECT CONNECTED %s %s%s\n", WiFi.localIP().toString().c_str(),
+                 WiFi.macAddress().c_str(), saveFailed_ ? " SAVE_FAIL" : "");
   else if (hostOff_)
-    Serial.println("EVENT WIFI_CONNECT OFF");
+    board.println("EVENT WIFI_CONNECT OFF");
   else if (pending_)
-    Serial.println("EVENT WIFI_CONNECT CONNECTING");
+    board.println("EVENT WIFI_CONNECT CONNECTING");
   else if (!hasSaved_ && newSsid_.isEmpty())  // nothing saved and nothing tried
-    Serial.println("EVENT WIFI_CONNECT NO_SAVED");
+    board.println("EVENT WIFI_CONNECT NO_SAVED");
   else
-    Serial.printf("EVENT WIFI_CONNECT DISCONNECTED %s\n", reasonName());
+    board.printf("EVENT WIFI_CONNECT DISCONNECTED %s\n", reasonName());
 }

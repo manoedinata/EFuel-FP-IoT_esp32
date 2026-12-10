@@ -10,8 +10,8 @@ static WifiManager* wifi_ = nullptr;
 
 static void cmdWifiConnect(const String& args) {
   int sp = args.indexOf(' ');
-  String ssid = SerialCommand::urlDecode(sp < 0 ? args : args.substring(0, sp));
-  String pass = SerialCommand::urlDecode(sp < 0 ? "" : args.substring(sp + 1));
+  String ssid = BoardCommunication::urlDecode(sp < 0 ? args : args.substring(0, sp));
+  String pass = BoardCommunication::urlDecode(sp < 0 ? "" : args.substring(sp + 1));
   if (ssid.isEmpty()) {
     ack("WIFI_CONNECT", false);
     return;
@@ -51,10 +51,11 @@ void printWifiStatus() { wifi_->printStatus(); }
 void printWifiScan() { wifi_->printScan(); }
 void printWifiTxPower() { wifi_->printTxPower(); }
 
-void registerWifiCommands(SerialCommand& commands, WifiManager& wifi) {
+void registerWifiCommands(BoardCommunication& commands, WifiManager& wifi) {
   wifi_ = &wifi;
-  commands.on("WIFI_CONNECT", cmdWifiConnect);
-  commands.on("WIFI_DISCONNECT", cmdWifiDisconnect);
-  commands.on("WIFI_SCAN", cmdWifiScan);
-  commands.on("WIFI_TXPOWER", cmdWifiTxPower);
+  // UART only: over MQTT these could cut the link they came in on, and leak a password.
+  commands.on("WIFI_CONNECT", cmdWifiConnect, true);
+  commands.on("WIFI_DISCONNECT", cmdWifiDisconnect, true);
+  commands.on("WIFI_SCAN", cmdWifiScan, true);
+  commands.on("WIFI_TXPOWER", cmdWifiTxPower, true);
 }

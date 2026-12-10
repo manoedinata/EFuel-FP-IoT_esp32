@@ -2,7 +2,7 @@
 
 Firmware for the EFuel electronic nose: an ESP32-C3 SuperMini on a 6-sensor PCB that reads MQ gas
 sensors through two ADS1115 ADCs and switches a pump through a relay. A host talks to it over USB
-serial; the web dashboard is
+serial or MQTT; the web dashboard is
 [EFuel-FP-IoT_webdashboard](https://github.com/manoedinata/EFuel-FP-IoT_webdashboard).
 
 ## Hardware
@@ -61,6 +61,16 @@ Every request and reply is one text line over USB serial at 115200 baud. The ful
 
 Change the contract in the same commit as any change to a command.
 
+## MQTT
+
+The board speaks the same lines through an MQTT broker such as EMQX. Copy
+`include/mqtt_config.example.h` to `include/mqtt_config.h`, fill in the broker address and login,
+then build and flash. Git ignores that file; without it the firmware builds with MQTT off.
+
+With the topic prefix `efuel/board1`, publish requests to `efuel/board1/cmd` and read replies from
+`efuel/board1/out`. Anyone who can publish to `cmd` can switch the pump, so give the broker a
+login and use TLS (`mqtts://`).
+
 ## Layout
 
 | Path | What is there |
@@ -70,9 +80,9 @@ Change the contract in the same commit as any change to a command.
 | `src/gas/`, `src/pump/`, `src/wifi/` | Hardware drivers, with no UART code |
 | `src/heartbeat.cpp`, `src/statusled.cpp` | Heartbeat line and status LED |
 | `include/` | Headers, mirroring `src/`; see [`include/README.md`](include/README.md) |
-| `lib/SerialCommand/` | The line parser; see [`lib/README.md`](lib/README.md) |
+| `lib/BoardCommunication/` | UART and MQTT: the line parser and replies; see [`lib/README.md`](lib/README.md) |
 | `test/` | Unit tests |
-| `contracts/UART-Command.md` | The serial protocol |
+| `contracts/UART-Command.md` | The UART and MQTT protocol |
 
 ## Formatting
 

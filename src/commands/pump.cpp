@@ -1,5 +1,6 @@
 #include "commands/pump.h"
 
+#include "board.h"
 #include "commands/commands.h"
 #include "pump/pump.h"
 
@@ -23,9 +24,9 @@ static void cmdPump(const String& args) {
   ack("PUMP", true);
 }
 
-void printPumpStatus() { Serial.printf("EVENT PUMP %s\n", pumpIsOn() ? "ON" : "OFF"); }
+void printPumpStatus() { board.printf("EVENT PUMP %s\n", pumpIsOn() ? "ON" : "OFF"); }
 
-void registerPumpCommands(SerialCommand& commands) {
+void registerPumpCommands(BoardCommunication& commands) {
   pumpBegin();
   commands.on("PUMP", cmdPump);
 }

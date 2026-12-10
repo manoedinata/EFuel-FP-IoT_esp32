@@ -10,6 +10,8 @@ Headers for the sources in `src/`. They mirror its layout:
 | `gas/ads1115.h` | `src/gas/ads1115.cpp` | One ADS1115 conversion |
 | `pump/pump.h` | `src/pump/pump.cpp` | The pump relay |
 | `wifi/WifiManager.h` | `src/wifi/WifiManager.cpp` | WiFi station, scan and saved network |
+| `board.h` | `src/main.cpp` | The global `board`: print replies to it, not to `Serial` |
+| `mqtt_config.example.h` | none | Template for `mqtt_config.h`, the broker address and login, which git ignores |
 | `heartbeat.h` | `src/heartbeat.cpp` | The `EVENT HEARTBEAT` line |
 | `statusled.h` | `src/statusled.cpp` | The status LED |
 
@@ -20,7 +22,7 @@ Include them by their path under `include/`, in quotes:
 #include "commands/commands.h"
 ```
 
-Library headers from `lib/` use angle brackets, for example `#include <SerialCommand.h>`.
+Library headers from `lib/` use angle brackets, for example `#include <BoardCommunication.h>`.
 
 A new component gets its header in `include/<component>/` and its source in `src/<component>/`.
 Its UART commands go in `include/commands/<component>.h` and `src/commands/<component>.cpp`.

@@ -4,9 +4,9 @@ Code that PlatformIO builds as a separate library and links into the firmware.
 
 | Library | What it does |
 |---|---|
-| `SerialCommand/` | Splits serial input into lines, calls the handler registered for each command name, and URL-encodes and decodes argument values |
+| `BoardCommunication/` | Takes command lines from UART and MQTT, calls the handler registered for each command name, sends replies to both, and URL-encodes and decodes argument values |
 
-`SerialCommand` lives here, not in `src/`, because the unit tests in `test/` can use a library
+`BoardCommunication` lives here, not in `src/`, because the unit tests in `test/` can use a library
 without building `src/`. Building `src/` into a test would also bring in `main.cpp`, whose
 `setup()` and `loop()` clash with the test's own.
 
@@ -16,10 +16,10 @@ Each library gets its own folder, with its header and source side by side:
 
 ```
 lib/
-└── SerialCommand/
-    ├── SerialCommand.h
-    └── SerialCommand.cpp
+└── BoardCommunication/
+    ├── BoardCommunication.h
+    └── BoardCommunication.cpp
 ```
 
-Include it with angle brackets: `#include <SerialCommand.h>`. PlatformIO finds the library from
+Include it with angle brackets: `#include <BoardCommunication.h>`. PlatformIO finds the library from
 that include.

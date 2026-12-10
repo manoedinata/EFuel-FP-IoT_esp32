@@ -1,5 +1,6 @@
 #include "commands/gas.h"
 
+#include "board.h"
 #include "commands/commands.h"
 #include "gas/gas.h"
 
@@ -9,7 +10,7 @@ static void printGas(const char* name, bool (*read)(int16_t&)) {
     ack(name, false);
     return;
   }
-  Serial.printf("EVENT %s %d %.3f\n", name, raw, gasVolts(raw));
+  board.printf("EVENT %s %d %.3f\n", name, raw, gasVolts(raw));
 }
 
 static void cmdMq2(const String&) { printGas("MQ2", gasReadMq2); }
@@ -18,7 +19,7 @@ static void cmdMq5(const String&) { printGas("MQ5", gasReadMq5); }
 static void cmdMq6(const String&) { printGas("MQ6", gasReadMq6); }
 static void cmdMq135(const String&) { printGas("MQ135", gasReadMq135); }
 
-void registerGasCommands(SerialCommand& commands) {
+void registerGasCommands(BoardCommunication& commands) {
   gasBegin();
   commands.on("MQ2", cmdMq2);
   commands.on("MQ3", cmdMq3);

@@ -1,6 +1,7 @@
 # UART command contract
 
 How a host (laptop, web dashboard) talks to the EFuel ESP32 firmware over its serial port.
+The same lines also work through an MQTT broker; see [MQTT](#mqtt) for what differs.
 
 ## Transport
 
@@ -12,6 +13,27 @@ How a host (laptop, web dashboard) talks to the EFuel ESP32 firmware over its se
 | Max request length | 128 characters; longer lines are cut off. |
 
 Opening the port can reset the board. Wait about 2 s after opening before sending the first request.
+
+## MQTT
+
+Available when the firmware was built with a broker configured (`include/mqtt_config.h`) and the
+board is on WiFi. `<topic>` is the prefix set there, for example `efuel/board1`.
+
+| Topic | Direction | Content |
+|---|---|---|
+| `<topic>/cmd` | host to board | One request per message, without a line end. Longer than 128 bytes is cut off. |
+| `<topic>/out` | board to host | One reply line per message, QoS 0, without a line end. |
+| `<topic>/status` | board to host | `online` or `offline`, retained. `offline` comes from the broker about 20 s after it loses the board. |
+
+What differs from the serial port:
+
+- `WIFI_CONNECT`, `WIFI_DISCONNECT`, `WIFI_SCAN` and `WIFI_TXPOWER` work over the serial port only.
+  Over MQTT they answer `ACTION_ACK <name> ERROR`. `ACTION_RESP WIFI_...` works over both.
+- There is no `EVENT HEARTBEAT`. Watch `<topic>/status` instead.
+- Retained messages on `<topic>/cmd` are ignored, so an old `PUMP ON` cannot run again.
+- A reply goes to the serial port and to `<topic>/out`, whichever of them the request came from.
+  Every host sees the replies to the others.
+- Replies made while the broker is unreachable are not sent later. If no reply comes, ask again.
 
 ## The three prefixes
 
