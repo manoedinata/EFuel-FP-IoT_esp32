@@ -239,20 +239,22 @@ This is what the firmware last commanded, not a measurement: it cannot tell whet
 
 ## Sensor readings
 
-### `MQ3` and `MQ135`
+### `MQ2`, `MQ3`, `MQ5`, `MQ6` and `MQ135`
 
-Read one gas sensor now. Both take no argument; anything after the name is ignored.
+Read one gas sensor now. None takes an argument; anything after the name is ignored.
 
 | Request | Sensor | Board position | ADC input |
 |---|---|---|---|
+| `MQ2` | MQ-2 (combustible gas, smoke) | Sensor 1, load resistor 10 kΩ | ADS1 (0x48) AIN0 |
 | `MQ3` | MQ-3 (alcohol) | Sensor 3, load resistor 20 kΩ | ADS1 (0x48) AIN2 |
+| `MQ5` | MQ-5 (LPG, natural gas) | Sensor 5, load resistor 10 kΩ | ADS2 (0x49) AIN0 |
+| `MQ6` | MQ-6 (LPG, butane) | Sensor 4, load resistor 10 kΩ | ADS1 (0x48) AIN3 |
 | `MQ135` | MQ-135 (air quality) | Sensor 2, load resistor about 9.5 kΩ | ADS1 (0x48) AIN1 |
 
 | Reply | Meaning |
 |---|---|
-| `EVENT MQ3 <raw> <volts>` | Example: `EVENT MQ3 3378 0.633` |
-| `EVENT MQ135 <raw> <volts>` | Example: `EVENT MQ135 4160 0.780` |
-| `ACTION_ACK MQ3 ERROR` / `ACTION_ACK MQ135 ERROR` | The ADS1115 did not answer. Nothing was read. |
+| `EVENT <name> <raw> <volts>` | `<name>` is the request's own word. Examples: `EVENT MQ3 3378 0.633`, `EVENT MQ135 4160 0.780` |
+| `ACTION_ACK <name> ERROR` | The ADS1115 that sensor is on did not answer. Nothing was read. |
 
 | Field | Value |
 |---|---|
@@ -268,7 +270,7 @@ Behaviour:
   the reply is `ERROR`.
 - Leave the heaters on for several minutes before trusting a reading. A new sensor keeps drifting
   for its first 24 to 48 hours of heating.
-- Switching the pump relay lowers the 5 V rail briefly, which shifts both readings. Read the
+- Switching the pump relay lowers the 5 V rail briefly, which shifts every reading. Read the
   sensors before switching, or about 1 s after.
 
 ## Heartbeat

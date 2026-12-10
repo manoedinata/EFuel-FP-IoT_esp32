@@ -1,5 +1,5 @@
 #pragma once
 #include <SerialCommand.h>
 
-// MQ3 and MQ135 requests. Contract: contracts/UART-Command.md.
+// MQ2, MQ3, MQ5, MQ6 and MQ135 requests. Contract: contracts/UART-Command.md.
 void registerGasCommands(SerialCommand& commands);

@@ -6,7 +6,7 @@ Headers for the sources in `src/`. They mirror its layout:
 |---|---|---|
 | `commands/commands.h` | `src/commands/commands.cpp` | `registerCommands()` and `ack()` |
 | `commands/gas.h`, `pump.h`, `wifi.h` | `src/commands/` | Each component's UART commands |
-| `gas/gas.h` | `src/gas/gas.cpp` | MQ-3 and MQ-135 readings |
+| `gas/gas.h` | `src/gas/gas.cpp` | MQ-2, MQ-3, MQ-5, MQ-6 and MQ-135 readings |
 | `gas/ads1115.h` | `src/gas/ads1115.cpp` | One ADS1115 conversion |
 | `pump/pump.h` | `src/pump/pump.cpp` | The pump relay |
 | `wifi/WifiManager.h` | `src/wifi/WifiManager.cpp` | WiFi station, scan and saved network |
